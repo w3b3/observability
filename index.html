@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Observability for SaaS — Architecture Principles</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+
+/* ═══ TOKENS ══════════════════════════════════════════════════════════════════
+   https://design.w-b.dev · https://github.com/w3b3/design-system-w-b
+   ══════════════════════════════════════════════════════════════════════════ */
+:root{
+  --bg:#0e0e0e;
+  --bg2:#141414;
+  --fg:#f3f1ec;
+  --dim:rgba(243,241,236,0.35);
+  --dimmer:rgba(243,241,236,0.15);
+  --hair:rgba(243,241,236,0.08);
+  --accent:#d4a853;
+  --accent-dim:rgba(212,168,83,0.3);
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,monospace;
+  --helv:Helvetica,"Helvetica Neue",Arial,sans-serif;
+}
+
+/* ═══ BASE ════════════════════════════════════════════════════════════════ */
+html{scroll-behavior:smooth;background:var(--bg);color:var(--fg);font-family:var(--helv)}
+body{background:var(--bg);overflow-x:hidden;-webkit-font-smoothing:antialiased}
+
+/* ═══ SECTIONS ════════════════════════════════════════════════════════════ */
+.section{
+  min-height:100vh;
+  padding:120px 60px;
+  opacity:0;transform:translateY(30px);
+  transition:opacity 0.7s ease,transform 0.7s ease;
+}
+.section.visible{opacity:1;transform:translateY(0)}
+.section-narrow{max-width:900px;margin:0 auto}
+.section-wide{max-width:1400px;margin:0 auto}
+
+/* ═══ TYPOGRAPHY ══════════════════════════════════════════════════════════ */
+h1{font-weight:700;font-size:clamp(42px,6vw,72px);letter-spacing:-0.04em;line-height:1.0}
+h2{font-weight:700;font-size:clamp(24px,3.5vw,40px);letter-spacing:-0.03em;line-height:1.1;margin-bottom:32px}
+h3{font-weight:700;font-size:clamp(18px,2.5vw,28px);letter-spacing:-0.02em;line-height:1.2;margin-bottom:16px}
+.label{font-family:var(--mono);font-size:11px;letter-spacing:0.18em;text-transform:uppercase;color:var(--dim);margin-bottom:12px}
+.body{font-family:var(--helv);font-size:clamp(16px,1.6vw,19px);line-height:1.65;color:var(--dim);max-width:680px}
+.body strong{color:var(--fg);font-weight:600}
+.mono{font-family:var(--mono);font-size:13px;letter-spacing:0.02em;color:var(--dim)}
+.divider{width:40px;height:1px;background:var(--dimmer);margin:0 0 32px}
+
+/* ═══ FLOW CHAIN ══════════════════════════════════════════════════════════ */
+.flow-chain{display:flex;flex-direction:column;gap:0;margin:50px 0}
+.flow-step{display:flex;align-items:flex-start;gap:16px;padding:18px 20px;border-left:2px solid var(--hair);
+  opacity:0;transform:translateX(-20px);transition:all 0.5s ease}
+.visible .flow-step{opacity:1;transform:translateX(0)}
+.flow-step:nth-child(1){transition-delay:0.1s}
+.flow-step:nth-child(2){transition-delay:0.2s}
+.flow-step:nth-child(3){transition-delay:0.3s}
+.flow-step:nth-child(4){transition-delay:0.4s}
+.flow-step .step-icon{width:32px;height:32px;border-radius:50%;background:var(--bg2);border:1px solid var(--dimmer);
+  display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:10px;color:var(--dim);flex-shrink:0;margin-top:2px}
+.flow-step .step-body{flex:1}
+.flow-step .step-label{font-family:var(--helv);font-weight:700;font-size:14px;margin-bottom:4px}
+.flow-step .step-desc{font-family:var(--mono);font-size:12px;color:var(--dim);line-height:1.55}
+.flow-step .step-desc code{font-family:var(--mono);font-size:11px;color:var(--fg);background:var(--bg);padding:1px 5px;border:1px solid var(--hair)}
+.flow-step.highlight{border-left-color:var(--accent)}
+.flow-step.highlight .step-icon{border-color:var(--accent);color:var(--accent)}
+.flow-step.highlight .step-label{color:var(--accent)}
+
+/* ═══ CARDS ═══════════════════════════════════════════════════════════════ */
+.card-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:24px;margin:50px 0}
+.card{padding:24px;border:1px solid var(--hair);background:var(--bg2);
+  opacity:0;transform:translateY(20px);transition:all 0.6s ease}
+.visible .card{opacity:1;transform:translateY(0)}
+.visible .card:nth-child(1){transition-delay:0.1s}
+.visible .card:nth-child(2){transition-delay:0.2s}
+.visible .card:nth-child(3){transition-delay:0.3s}
+.visible .card:nth-child(4){transition-delay:0.4s}
+.card h4{font-family:var(--helv);font-weight:700;font-size:15px;letter-spacing:-0.01em;margin-bottom:10px}
+.card p{font-family:var(--mono);font-size:12px;color:var(--dim);line-height:1.55}
+.card p code{font-family:var(--mono);font-size:11px;color:var(--fg);background:var(--bg);padding:1px 5px;border:1px solid var(--hair)}
+.card.accent-card{border-color:var(--accent-dim)}
+.card.accent-card h4{color:var(--accent)}
+
+/* ═══ STACKED LAYERS ══════════════════════════════════════════════════════ */
+.layers{display:flex;flex-direction:column;gap:0;max-width:700px;margin:50px 0}
+.layer{padding:20px 24px;border:1px solid var(--hair);border-bottom:none;
+  opacity:0;transform:translateY(20px);transition:all 0.5s ease}
+.layer:last-child{border-bottom:1px solid var(--hair)}
+.visible .layer{opacity:1;transform:translateY(0)}
+.visible .layer:nth-child(1){transition-delay:0.15s}
+.visible .layer:nth-child(2){transition-delay:0.30s}
+.visible .layer:nth-child(3){transition-delay:0.45s}
+.layer-name{font-family:var(--helv);font-weight:700;font-size:14px;margin-bottom:4px}
+.layer-desc{font-family:var(--mono);font-size:11px;color:var(--dim);line-height:1.55}
+.layer-desc code{font-family:var(--mono);font-size:10px;color:var(--fg);background:var(--bg);padding:1px 5px;border:1px solid var(--hair)}
+.layer.hot{border-color:var(--accent-dim)}
+.layer.hot .layer-name{color:var(--accent)}
+
+/* ═══ MATURITY ════════════════════════════════════════════════════════════ */
+.maturity{margin:50px 0}
+.mat-level{display:flex;align-items:stretch;border-bottom:1px solid var(--hair);
+  opacity:0;transform:translateX(-20px);transition:all 0.5s ease}
+.visible .mat-level{opacity:1;transform:translateX(0)}
+.visible .mat-level:nth-child(1){transition-delay:0.1s}
+.visible .mat-level:nth-child(2){transition-delay:0.25s}
+.visible .mat-level:nth-child(3){transition-delay:0.4s}
+.visible .mat-level:nth-child(4){transition-delay:0.55s}
+.mat-num{width:50px;padding:16px 0;text-align:center;font-family:var(--helv);font-weight:700;font-size:24px;color:var(--dimmer);flex-shrink:0}
+.mat-content{padding:16px;flex:1}
+.mat-content h4{font-family:var(--helv);font-weight:700;font-size:14px;margin-bottom:4px}
+.mat-content p{font-family:var(--mono);font-size:11px;color:var(--dim);line-height:1.4}
+.mat-level.current .mat-num{color:var(--accent)}
+.mat-level.current{border-left:3px solid var(--accent)}
+
+/* ═══ TOPOLOGY BOX ════════════════════════════════════════════════════════ */
+.topo-box{border:1px solid var(--hair);padding:28px;position:relative;margin:24px 0}
+.topo-box .topo-title{font-family:var(--mono);font-size:10px;letter-spacing:0.16em;text-transform:uppercase;
+  color:var(--dimmer);position:absolute;top:-8px;left:16px;background:var(--bg);padding:0 8px}
+.topo-items{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+.topo-item{font-family:var(--mono);font-size:11px;padding:5px 12px;border:1px solid var(--dimmer);color:var(--dim)}
+.topo-item.hot{border-color:var(--accent-dim);color:var(--accent)}
+
+/* ═══ PIPELINE NODES ══════════════════════════════════════════════════════ */
+.node-row{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.node{width:64px;height:64px;border-radius:50%;border:2px solid var(--fg);
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--mono);font-size:9px;letter-spacing:0.06em;text-transform:uppercase}
+.node.filled{background:var(--fg);color:var(--bg)}
+.node.accent{border-color:var(--accent);color:var(--accent)}
+.node-arrow{font-family:var(--mono);color:var(--dimmer);font-size:16px}
+
+/* ═══ ANIMATIONS ══════════════════════════════════════════════════════════ */
+@keyframes breathe{0%,100%{opacity:0.3}50%{opacity:1}}
+.breathe{animation:breathe 2s ease infinite}
+
+/* ═══ RESPONSIVE ══════════════════════════════════════════════════════════ */
+@media(max-width:768px){
+  .section{padding:80px 24px}
+  .card-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<!-- ═══ HERO ═══════════════════════════════════════════════════════════════ -->
+<section class="section" style="display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;opacity:1;transform:none">
+  <div class="label">Architecture Reference // 2026</div>
+  <h1 style="margin:16px 0">Observability<br>for SaaS</h1>
+  <p class="mono" style="margin-top:16px;max-width:480px;line-height:1.7">Cloud-native principles for any engineering team building modern SaaS.<br>8 domains &nbsp;&middot;&nbsp; 26 rules.</p>
+  <div class="node-row" style="justify-content:center;margin-top:48px">
+    <div class="node">MET</div>
+    <div class="node-arrow">&rarr;</div>
+    <div class="node filled">LOG</div>
+    <div class="node-arrow">&rarr;</div>
+    <div class="node accent">TRC</div>
+  </div>
+  <p class="mono" style="margin-top:16px;font-size:10px;letter-spacing:0.14em;color:var(--dimmer)">METRICS &nbsp;&middot;&nbsp; LOGS &nbsp;&middot;&nbsp; TRACES</p>
+</section>
+
+<!-- ═══ 01 FOUNDATION ══════════════════════════════════════════════════════ -->
+<section class="section">
+  <div class="section-narrow">
+    <div class="label">01 // Foundation</div>
+    <div class="divider"></div>
+    <h2>What observability actually means</h2>
+    <p class="body">Observability is a property of a system — the degree to which you can understand internal state from external outputs. It is not a tool purchase. <strong>Three signals and one context thread</strong> make it possible to ask any question about any failure after the fact.</p>
+
+    <div class="layers">
+      <div class="layer hot">
+        <div class="layer-name">Observability is not monitoring</div>
+        <div class="layer-desc">Monitoring tells you something is wrong. Observability lets you ask arbitrary questions about why — including questions you didn't think to ask at deploy time. If you need to ship new code to answer a new question about system state, your observability is incomplete.</div>
+      </div>
+      <div class="layer">
+        <div class="layer-name">Three signals, one context</div>
+        <div class="layer-desc">Metrics (aggregatable numerics), logs (discrete events), and traces (request paths across services) are all necessary — none is sufficient alone. The glue is a correlation ID present in all three simultaneously.</div>
+      </div>
+      <div class="layer">
+        <div class="layer-name">Instrument at every service boundary</div>
+        <div class="layer-desc">Every service entry point must emit all three signals and propagate trace context downstream. A single uninstrumented service breaks trace continuity for everything calling it. Gaps are not recoverable after the fact.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 02 STRUCTURED LOGGING ══════════════════════════════════════════════ -->
+<section class="section">
+  <div class="section-narrow">
+    <div class="label">02 // Structured Logging</div>
+    <div class="divider"></div>
+    <h2>Logs must be queryable, not just readable</h2>
+    <p class="body">A log that requires regex to parse is an operational tax that compounds with scale. JSON lines, mandatory context fields, and <strong>enforced level semantics</strong> are the minimum floor for any production system.</p>
+
+    <div class="flow-chain">
+      <div class="flow-step">
+        <div class="step-icon">01</div>
+        <div class="step-body">
+          <div class="step-label">Machine-readable first</div>
+          <div class="step-desc">JSON lines over free-text always. A structured log is queryable, alertable, and cross-correlatable. Free-text is only legible to the engineer who was there when it was written.</div>
+        </div>
+      </div>
+      <div class="flow-step highlight">
+        <div class="step-icon">02</div>
+        <div class="step-body">
+          <div class="step-label">Mandatory context fields on every line</div>
+          <div class="step-desc">At minimum: <code>trace_id</code>, <code>span_id</code>, <code>service</code>, <code>env</code>, <code>level</code>, <code>timestamp</code> (ISO 8601 UTC). Without <code>trace_id</code>, correlating a log entry to the trace that produced it requires guesswork.</div>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="step-icon">03</div>
+        <div class="step-body">
+          <div class="step-label">Agreed-upon level semantics — enforced</div>
+          <div class="step-desc"><code>ERROR</code> = requires human action now. <code>WARN</code> = may require action. <code>INFO</code> = normal operational event. <code>DEBUG</code> = off in production. When teams interpret levels differently, alerting on log level becomes meaningless noise.</div>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="step-icon">04</div>
+        <div class="step-body">
+          <div class="step-label">Never log secrets, tokens, or PII by default</div>
+          <div class="step-desc">Logs are broadly accessible and retained for months. A PII field in a log line is a compliance incident waiting to be discovered. Maintain an explicit field allowlist — not a blocklist.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 03 METRICS ═════════════════════════════════════════════════════════ -->
+<section class="section">
+  <div class="section-wide">
+    <div class="label">03 // Metrics</div>
+    <div class="divider"></div>
+    <h2>Measure what users experience</h2>
+    <p class="body">Metrics are aggregatable numerics over time. The RED and USE frameworks give you a near-complete picture of system health without building everything from scratch. But measurements are only actionable if you know what you're measuring toward.</p>
+
+    <div class="card-grid">
+      <div class="card">
+        <h4>RED for services, USE for resources</h4>
+        <p>For every service: Rate (req/s), Errors (failure rate), Duration (latency distribution). For every resource: Utilization, Saturation, Errors. These two frameworks cover the vast majority of what SaaS teams need to alert on.</p>
+      </div>
+      <div class="card accent-card">
+        <h4>Measure distributions, not averages</h4>
+        <p>p50, p95, p99 — not mean. A 10s outlier averaged across 10,000 fast requests disappears completely. Average latency actively hides your worst user experience. Your slowest users are invisible in aggregate averages.</p>
+      </div>
+      <div class="card">
+        <h4>Cardinality is a budget, not a feature</h4>
+        <p>High-cardinality labels — user IDs, request IDs, session IDs — in metric series explode storage and query cost exponentially. User-level data belongs in traces and logs. Keep metric label cardinality bounded and explicit per metric.</p>
+      </div>
+      <div class="card">
+        <h4>Define SLIs before choosing any tool</h4>
+        <p>A Service Level Indicator is the concrete thing you measure: "fraction of checkout requests completing under 800ms, excluding known bot traffic." Without agreed SLIs first, you have dashboards but no signal.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 04 DISTRIBUTED TRACING ══════════════════════════════════════════════ -->
+<section class="section">
+  <div class="section-narrow">
+    <div class="label">04 // Distributed Tracing</div>
+    <div class="divider"></div>
+    <h2>Follow the request, wherever it goes</h2>
+    <p class="body">Traces give you the full execution path of a single request across every service, queue, and async boundary it touches. They are the only signal that shows <strong>where time was spent</strong> and which service caused a failure across a distributed system.</p>
+
+    <div class="flow-chain">
+      <div class="flow-step highlight">
+        <div class="step-icon">01</div>
+        <div class="step-body">
+          <div class="step-label">Propagate W3C TraceContext on every call</div>
+          <div class="step-desc">The <code>traceparent</code> header is the standard. Every HTTP call, queue message, and scheduled task must carry it. A break in propagation creates orphaned traces — the hardest category of failures to debug after the fact.</div>
+        </div>
+      </div>
+      <div class="flow-step highlight">
+        <div class="step-icon">02</div>
+        <div class="step-body">
+          <div class="step-label">Every async boundary is a span</div>
+          <div class="step-desc">Queue publishes, workers, webhooks, cron jobs, and event handlers are all part of user-facing request paths. If they don't carry trace context, end-to-end visibility breaks the moment a request goes async. This is where most teams have their observability black holes.</div>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="step-icon">03</div>
+        <div class="step-body">
+          <div class="step-label">Tail-based sampling, not head-based</div>
+          <div class="step-desc">Head-based sampling (keep random N%) discards rare errors proportionally. Tail-based sampling keeps traces containing errors, high latency, or anomalies — and drops the rest. At production volume, 100% retention is unaffordable; tail sampling is the correct default.</div>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="step-icon">04</div>
+        <div class="step-body">
+          <div class="step-label">Spans carry semantic attributes</div>
+          <div class="step-desc">HTTP method, status code, DB statement type, queue name. The OpenTelemetry Semantic Conventions define standard attribute names — use them. Custom attribute names break every dashboard when you switch backends.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 05 ALERTING & SLOs ═════════════════════════════════════════════════ -->
+<section class="section">
+  <div class="section-narrow">
+    <div class="label">05 // Alerting &amp; SLOs</div>
+    <div class="divider"></div>
+    <h2>Alert on what users feel, not on what machines do</h2>
+    <p class="body">An on-call engineer receiving 50 alerts a week starts ignoring all of them. The goal is not more alerting — it is <strong>better alerting</strong>. Every alert should be actionable and proportional to actual customer impact.</p>
+
+    <div class="maturity">
+      <div class="mat-level">
+        <div class="mat-num">1</div>
+        <div class="mat-content">
+          <h4>Alert on symptoms, not causes</h4>
+          <p>"Error rate &gt; 1%" is a symptom — users experience it. "CPU &gt; 80%" is a cause — you may not care. Users don't call you because your CPU is high; they call because something is slow or broken.</p>
+        </div>
+      </div>
+      <div class="mat-level current">
+        <div class="mat-num">2</div>
+        <div class="mat-content">
+          <h4>Error budgets and burn-rate alerts</h4>
+          <p>99.9% availability = 43 min/month budget. Alert when burning too fast: 5% consumed in 1 hour pages, 2% in 6 hours creates a ticket. Every alert is proportional to real customer impact. This eliminates most false positives.</p>
+        </div>
+      </div>
+      <div class="mat-level">
+        <div class="mat-num">3</div>
+        <div class="mat-content">
+          <h4>Every alert links to a runbook</h4>
+          <p>An alert without a runbook is a question with no answer at 3am. Even a 5-line "check X, then Y, escalate to Z" prevents thrashing during incidents and encodes institutional knowledge that otherwise lives in one engineer's head.</p>
+        </div>
+      </div>
+      <div class="mat-level">
+        <div class="mat-num">4</div>
+        <div class="mat-content">
+          <h4>Tune continuously to eliminate fatigue</h4>
+          <p>Every alert that fires and gets resolved with "that's normal" should be deleted or re-thresholded immediately. Alert fatigue is a security risk as much as an operational one — a numbed on-call misses the real incident.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 06 INSTRUMENTATION STRATEGY ════════════════════════════════════════ -->
+<section class="section">
+  <div class="section-narrow">
+    <div class="label">06 // Instrumentation Strategy</div>
+    <div class="divider"></div>
+    <h2>Where to instrument, and how much</h2>
+    <p class="body">Instrumentation is not free — it adds overhead and maintenance cost. The right strategy is layered: start with what the platform gives for free, then add manual instrumentation only where it <strong>matters to users and to the business</strong>.</p>
+
+    <div class="layers">
+      <div class="layer hot">
+        <div class="layer-name">Auto-instrumentation first, manual spans for business logic</div>
+        <div class="layer-desc">OpenTelemetry auto-instrumentation covers HTTP, gRPC, database clients, and queue clients at zero code cost. Add manual spans only for meaningful operations: checkout flows, payment processing, critical async paths. Instrument what fails and what customers care about.</div>
+      </div>
+      <div class="layer">
+        <div class="layer-name">Health endpoints are non-negotiable</div>
+        <div class="layer-desc"><code>/health/live</code> (is the process alive?) and <code>/health/ready</code> (is it ready to serve traffic?) must exist on every service. Orchestrators and load balancers depend on these for traffic routing and restart decisions. A service without them is invisible to the platform.</div>
+      </div>
+      <div class="layer">
+        <div class="layer-name">Instrument business metrics explicitly</div>
+        <div class="layer-desc">Infrastructure metrics come from the platform. Application metrics come from the runtime. Business metrics — conversion rate, revenue per minute, active tenants, feature adoption — require explicit instrumentation. These are often the most actionable signals during a SaaS incident.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 07 SAAS TENANT OBSERVABILITY ═══════════════════════════════════════ -->
+<section class="section">
+  <div class="section-narrow">
+    <div class="label">07 // SaaS Tenant Observability</div>
+    <div class="divider"></div>
+    <h2>Aggregate metrics hide per-tenant failures</h2>
+    <p class="body">A 99.9% service SLO can mask a 95% SLO for one enterprise customer — a churn event invisible in aggregate. Multi-tenant SaaS requires <strong>tenant attribution on every signal</strong> and distinct SLOs per tier.</p>
+
+    <div class="layers">
+      <div class="layer hot">
+        <div class="layer-name">Every signal must carry tenant_id</div>
+        <div class="layer-desc">Tag every metric attribute, log field, and trace span with <code>tenant_id</code> at the instrumentation layer — not added later in a pipeline. A degradation affecting one tenant is completely invisible in aggregate views without it. This is the single most missed requirement in SaaS observability.</div>
+      </div>
+      <div class="layer">
+        <div class="layer-name">Tenant-level SLOs, not just service-level</div>
+        <div class="layer-desc">Free, growth, and enterprise customers may have contractually different availability expectations. Measure and alert against each tier independently — a single service SLO averaging across all tenants misleads both on-call and the business.</div>
+      </div>
+      <div class="layer">
+        <div class="layer-name">Usage metering is observability</div>
+        <div class="layer-desc">Feature usage, API call counts, storage consumed, compute consumed — these are not just billing data. They predict capacity failures before they happen and identify tenants growing beyond their tier before they hit a wall.</div>
+      </div>
+    </div>
+
+    <div class="topo-box" style="margin-top:50px">
+      <span class="topo-title">Required attributes on every signal</span>
+      <div class="topo-items">
+        <div class="topo-item hot">tenant_id</div>
+        <div class="topo-item hot">trace_id</div>
+        <div class="topo-item">tier</div>
+        <div class="topo-item">env</div>
+        <div class="topo-item">service</div>
+        <div class="topo-item">region</div>
+        <div class="topo-item">version</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 08 DATA ARCHITECTURE ═══════════════════════════════════════════════ -->
+<section class="section">
+  <div class="section-wide">
+    <div class="label">08 // Data Architecture</div>
+    <div class="divider"></div>
+    <h2>How signals are collected, stored, and queried</h2>
+    <p class="body">Each signal type has fundamentally different query patterns, cardinality characteristics, and retention needs. Forcing all three into one system creates cost and performance problems. The collection layer should be <strong>vendor-neutral from day one</strong>.</p>
+
+    <div class="card-grid">
+      <div class="card accent-card">
+        <h4>OpenTelemetry as the collection standard</h4>
+        <p>The OTel Collector is a vendor-neutral pipeline: receive from any source, process (sample, enrich, redact), export to any backend. It decouples instrumentation from vendor lock-in — swap backends without re-instrumenting a single service.</p>
+      </div>
+      <div class="card">
+        <h4>Separate storage by signal type</h4>
+        <p>Metrics go to Prometheus / VictoriaMetrics / Thanos. Logs go to Loki / OpenSearch / Clickhouse. Traces go to Tempo / Jaeger / Zipkin. Each signal type demands a fundamentally different storage model — forcing them into one system breaks both.</p>
+      </div>
+      <div class="card">
+        <h4>Define retention tiers and enforce them</h4>
+        <p>Hot (24h, full fidelity) &rarr; Warm (7&ndash;30d, sampled) &rarr; Cold (90d+, aggregates only). Full-fidelity data retained forever is cost-prohibitive. Define tiering SLAs, automate transitions, communicate them to engineers before post-mortems.</p>
+      </div>
+      <div class="card">
+        <h4>Observability cost is a first-class metric</h4>
+        <p>Monitor ingestion rate, storage cost, and query cost with the same rigor as system metrics. Logs and traces are often the largest cloud line item in mature SaaS. Set ingestion budgets, sample aggressively at volume, drop <code>DEBUG</code> entirely in production.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ OUTRO ═══════════════════════════════════════════════════════════════ -->
+<section class="section" style="display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;min-height:60vh">
+  <h2>The mental model</h2>
+  <p class="mono" style="margin-top:30px;max-width:540px;text-align:center;line-height:2.0">
+    Metrics tell you something is wrong.<br>
+    Logs tell you what happened.<br>
+    Traces tell you where and why.<br>
+    The correlation ID stitches all three together.<br>
+    Without tenant attribution, none of it tells you who is affected.
+  </p>
+  <a href="https://linkedin.com/in/brasileiro" target="_blank" rel="noopener"
+     style="display:inline-block;margin-top:60px;font-family:var(--mono);font-size:12px;letter-spacing:0.12em;color:var(--dim);text-decoration:none;border-bottom:1px solid var(--dimmer);padding-bottom:2px;transition:color 0.2s,border-color 0.2s"
+     onmouseover="this.style.color='var(--fg)';this.style.borderColor='var(--fg)'"
+     onmouseout="this.style.color='var(--dim)';this.style.borderColor='var(--dimmer)'">Daniel Brasileiro</a>
+</section>
+
+<!-- ═══ SCROLL OBSERVER ═════════════════════════════════════════════════════ -->
+<script>
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) entry.target.classList.add('visible');
+  });
+}, { threshold: 0.15, rootMargin: '0px 0px -10% 0px' });
+document.querySelectorAll('.section').forEach(s => observer.observe(s));
+</script>
+</body>
+</html>
